@@ -12,6 +12,12 @@ from typing import Any
 from .rag import RagError, RagIndex
 
 
+def _contains_term(answer: str, term: str) -> bool:
+    if term.startswith("-"):
+        return re.search(r"(?<![\w-])" + re.escape(term) + r"(?![\w-])", answer) is not None
+    return term.casefold() in answer.casefold()
+
+
 def load_cases(path: Path) -> list[dict[str, Any]]:
     if path.stat().st_size > 1_000_000:
         raise ValueError("Evaluation file exceeds 1 MB")
@@ -40,7 +46,26 @@ def load_cases(path: Path) -> list[dict[str, Any]]:
     return cases
 
 
-def evaluate(index: RagIndex, collection_id: str, cases: list[dict[str, Any]], *,
+def evaluate(cases: list[dict[str, Any]]) -> dict[str, Any]:
+    """Score previously captured rankings offline (the original public API)."""
+    if not isinstance(cases, list) or not cases:
+        raise ValueError("No evaluation cases")
+    hits = 0
+    reciprocal = 0.0
+    for case in cases:
+        relevant = case.get("relevant_sources")
+        retrieved = case.get("retrieved_sources")
+        if not isinstance(relevant, list) or not relevant or not isinstance(retrieved, list):
+            raise ValueError("Each case needs relevant_sources and retrieved_sources lists")
+        expected = set(relevant)
+        rank = next((number for number, source in enumerate(retrieved, 1) if source in expected), None)
+        if rank is not None:
+            hits += 1
+            reciprocal += 1 / rank
+    return {"cases": len(cases), "hit_at_k": hits / len(cases), "mrr": reciprocal / len(cases)}
+
+
+def evaluate_index(index: RagIndex, collection_id: str, cases: list[dict[str, Any]], *,
              mode: str = "hybrid", limit: int = 4, answer_model: str | None = None) -> dict[str, Any]:
     documents = {item["source"] for item in index.list_documents(collection_id)}
     results = []
@@ -67,7 +92,7 @@ def evaluate(index: RagIndex, collection_id: str, cases: list[dict[str, Any]], *
             citations = re.findall(r"\[Source (\d+)\]", answer)
             valid = [int(value) for value in citations if 1 <= int(value) <= len(passages)]
             groups = case.get("answer_terms", [])
-            matched = sum(any(term.casefold() in answer.casefold() for term in group) for group in groups)
+            matched = sum(any(_contains_term(answer, term) for term in group) for group in groups)
             row.update({
                 "answer": answer,
                 "answer_term_coverage": matched / len(groups) if groups else None,
@@ -87,6 +112,7 @@ def evaluate(index: RagIndex, collection_id: str, cases: list[dict[str, Any]], *
 
 def run(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dataset", nargs="?", type=Path, help="Score previously captured rankings offline")
     parser.add_argument("--cases", type=Path, default=Path("eval/nmap.json"))
     parser.add_argument("--index", type=Path, default=Path("knowledge/rag.sqlite3"))
     parser.add_argument("--ollama-url", default=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"))
@@ -103,6 +129,16 @@ def run(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     index = None
     try:
+        if args.dataset is not None:
+            if args.dataset.stat().st_size > 1_000_000:
+                raise ValueError("Evaluation file exceeds 1 MB")
+            captured = json.loads(args.dataset.read_text(encoding="utf-8"))
+            output = json.dumps(evaluate(captured), ensure_ascii=False, indent=2) + "\n"
+            if args.output:
+                args.output.write_text(output, encoding="utf-8")
+            else:
+                print(output, end="")
+            return 0
         cases = load_cases(args.cases)
         if not args.index.is_file():
             raise ValueError("Index does not exist; import documents before evaluating")
@@ -113,7 +149,7 @@ def run(argv: list[str] | None = None) -> int:
         if missing and not args.allow_missing_sources:
             raise ValueError(f"{len(missing)} reference sources missing; import them or use --allow-missing-sources")
         modes = ["semantic", "keyword", "hybrid"] if args.mode == "all" else [args.mode]
-        report = {"reports": [evaluate(index, collection, cases, mode=mode, limit=args.limit,
+        report = {"reports": [evaluate_index(index, collection, cases, mode=mode, limit=args.limit,
                                         answer_model=args.model if args.answers else None) for mode in modes]}
         output = json.dumps(report, ensure_ascii=False, indent=2) + "\n"
         if args.output:

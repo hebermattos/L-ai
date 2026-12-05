@@ -53,6 +53,12 @@ class WebAppTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.json)
         self.assertEqual(response.json["answer"], "Answer [Source 1].")
         self.assertEqual(response.json["sources"][0]["title"], "notes")
+        passage = response.json["sources"][0]
+        self.assertEqual(passage["label"], "Source 1")
+        self.assertIn("Some useful local text", passage["content"])
+        self.assertEqual(passage["retrieval_method"], "hybrid")
+        chat_request = self.index.session.post.call_args.kwargs["json"]
+        self.assertIn(passage["content"], chat_request["messages"][0]["content"])
 
     def test_rejects_unsupported_upload_type(self):
         response = self.client.post(

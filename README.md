@@ -91,6 +91,11 @@ while using chat or indexing documents.
    below the answer.
 
 Answers can be incorrect. Confirm important claims against the cited source.
+Expand **Trechos recuperados** below an answer to inspect the exact passages
+and source links supplied to the model. Retrieval combines keyword and semantic
+search, including exact command options. New imports preserve document sections
+and code examples. See [RAG evaluation](docs/knowledge-pipeline.md#reference-questions-and-live-retrieval-evaluation)
+for the 20-question Nmap evaluation and existing-index upgrade instructions.
 Scanned PDFs need selectable text in the web interface; the CLI optionally
 supports local OCR with `--ocr`.
 

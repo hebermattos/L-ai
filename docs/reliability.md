@@ -72,7 +72,7 @@ sharing a state database.
 Successful indexing does not prove that the correct passage was retrieved.
 Test with a question whose answer is unique to an imported document, check the
 displayed sources, and verify that the answer is supported by those passages.
-Retrieval uses cosine similarity over Ollama embeddings and does not guarantee
+Retrieval combines keyword search with cosine similarity over Ollama embeddings and does not guarantee
 an answer if relevant text was not extracted or ranked highly enough.
 
 ## Isolated tests

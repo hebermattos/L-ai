@@ -42,7 +42,8 @@ def chunks(text: str) -> list[str]:
                     emit()
                     # Whole short paragraphs supply overlap; never copy a
                     # partial code block or carry content between sections.
-                    current = [previous] if len(previous) <= CHUNK_OVERLAP else []
+                    current = ([previous] if len(previous) <= CHUNK_OVERLAP
+                               and len(header) + len(previous) + len(piece) + 4 <= MAX_CHUNK_SIZE else [])
                 current.append(piece)
         emit()
         blocks.clear()

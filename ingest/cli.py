@@ -91,11 +91,18 @@ def extract_markdown(url: str, html: bytes) -> tuple[str, str]:
     # examples retained by the extractor, without adding navigation or scripts.
     if b"<pre" in html.lower():
         soup = BeautifulSoup(html, "html.parser")
-        for pre in soup.find_all("pre"):
+        examples: dict[str, str] = {}
+        for number, pre in enumerate(soup.find_all("pre")):
             code = pre.get_text().strip()
             if code and code in body:
                 fence = "`" * max(3, max((len(value) + 1 for value in re.findall(r"`+", code)), default=3))
-                body = body.replace(code, f"\n{fence}\n{code}\n{fence}\n", 1)
+                placeholder = f"\x00LAI_CODE_{number}\x00"
+                body, count = re.subn(r"(?m)^" + re.escape(code) + r"$",
+                                     lambda _: placeholder, body, count=1)
+                if count:
+                    examples[placeholder] = f"\n{fence}\n{code}\n{fence}\n"
+        for placeholder, example in examples.items():
+            body = body.replace(placeholder, example)
     metadata = trafilatura.extract_metadata(html)
     title = (metadata.title if metadata and metadata.title else url).replace("\n", " ").strip()
     return title, body.strip()
