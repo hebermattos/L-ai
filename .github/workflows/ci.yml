@@ -11,9 +11,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate Docker Compose
         run: |
-          WEBUI_SECRET_KEY=ci-only-test-secret docker compose -f compose.yaml config --quiet
-          WEBUI_SECRET_KEY=ci-only-test-secret docker compose -f compose.yaml -f compose.gpu.nvidia.yaml config --quiet
-          WEBUI_SECRET_KEY=ci-only-test-secret docker compose -f compose.yaml -f compose.gpu.amd.yaml config --quiet
+          docker compose -f compose.yaml config --quiet
+          docker compose -f compose.yaml -f compose.gpu.nvidia.yaml config --quiet
+          docker compose -f compose.yaml -f compose.gpu.amd.yaml config --quiet
       - name: Check Bash syntax
         run: |
           for script in scripts/*.sh; do bash -n "$script"; done

@@ -1,0 +1,168 @@
+# Documentação oficial em HTML. Uma URL por linha.
+# Referência de comandos
+https://nmap.org/book/man.html
+https://nmap.org/book/man-briefoptions.html
+https://nmap.org/book/man-target-specification.html
+https://nmap.org/book/man-host-discovery.html
+https://nmap.org/book/man-port-scanning-basics.html
+https://nmap.org/book/man-port-scanning-techniques.html
+https://nmap.org/book/man-port-specification.html
+https://nmap.org/book/man-version-detection.html
+https://nmap.org/book/man-os-detection.html
+https://nmap.org/book/man-nse.html
+https://nmap.org/book/man-performance.html
+https://nmap.org/book/man-output.html
+https://nmap.org/book/man-examples.html
+# NSE: uso, desenvolvimento e biblioteca HTTP
+https://nmap.org/book/nse.html
+https://nmap.org/book/nse-usage.html
+https://nmap.org/book/nse-tutorial.html
+https://nmap.org/nsedoc/lib/http.html
+# Documentação de scripts para serviços web
+https://nmap.org/nsedoc/scripts/http-title.html
+https://nmap.org/nsedoc/scripts/http-headers.html
+https://nmap.org/nsedoc/scripts/http-methods.html
+https://nmap.org/nsedoc/scripts/http-enum.html
+https://nmap.org/nsedoc/scripts/http-robots.txt.html
+https://nmap.org/nsedoc/scripts/http-security-headers.html
+https://nmap.org/nsedoc/scripts/ssl-cert.html
+# Instalação, fundamentos e fases da varredura
+https://nmap.org/book/install.html
+https://nmap.org/book/inst-linux.html
+https://nmap.org/book/inst-windows.html
+https://nmap.org/book/inst-macosx.html
+https://nmap.org/book/nmap-phases.html
+https://nmap.org/book/tcpip-ref.html
+# Descoberta de hosts e DNS
+https://nmap.org/book/host-discovery-specify-targets.html
+https://nmap.org/book/host-discovery-dns.html
+https://nmap.org/book/host-discovery-controls.html
+https://nmap.org/book/host-discovery-techniques.html
+https://nmap.org/book/host-discovery-strategies.html
+# Portas, TCP, UDP e IPv6
+https://nmap.org/book/port-scanning-tutorial.html
+https://nmap.org/book/port-scanning-options.html
+https://nmap.org/book/port-scanning-ipv6.html
+https://nmap.org/book/synscan.html
+https://nmap.org/book/scan-methods-connect-scan.html
+https://nmap.org/book/scan-methods-udp-scan.html
+# Ajustes de desempenho
+https://nmap.org/book/reduce-scantime.html
+https://nmap.org/book/performance-port-selection.html
+https://nmap.org/book/performance-low-level.html
+https://nmap.org/book/performance-timing-templates.html
+# Detecção de serviços e sistemas operacionais
+https://nmap.org/book/vscan.html
+https://nmap.org/book/vscan-examples.html
+https://nmap.org/book/vscan-technique.html
+https://nmap.org/book/vscan-fileformat.html
+https://nmap.org/book/osdetect-usage.html
+https://nmap.org/book/osdetect-methods.html
+https://nmap.org/book/osdetect-ipv6-methods.html
+https://nmap.org/book/osdetect-fingerprint-format.html
+# Desenvolvimento de scripts NSE
+https://nmap.org/book/nse-script-format.html
+https://nmap.org/book/nse-language.html
+https://nmap.org/book/nse-library.html
+https://nmap.org/book/nse-api.html
+https://nmap.org/book/nsedoc.html
+https://nmap.org/book/nse-parallelism.html
+# Saída estruturada, comparação e interface gráfica
+https://nmap.org/book/output-formats-xml-output.html
+https://nmap.org/book/output-formats-cpe.html
+https://nmap.org/book/output-formats-output-to-html.html
+https://nmap.org/book/ndiff-man.html
+https://nmap.org/book/zenmap-results.html
+# Mais scripts NSE: HTTP, TLS, SSH, DNS e SMB
+https://nmap.org/nsedoc/scripts/http-auth.html
+https://nmap.org/nsedoc/scripts/http-cookie-flags.html
+https://nmap.org/nsedoc/scripts/http-cors.html
+https://nmap.org/nsedoc/scripts/http-date.html
+https://nmap.org/nsedoc/scripts/http-favicon.html
+https://nmap.org/nsedoc/scripts/http-generator.html
+https://nmap.org/nsedoc/scripts/http-git.html
+https://nmap.org/nsedoc/scripts/http-ls.html
+https://nmap.org/nsedoc/scripts/http-comments-displayer.html
+https://nmap.org/nsedoc/scripts/http-server-header.html
+https://nmap.org/nsedoc/scripts/http-sitemap-generator.html
+https://nmap.org/nsedoc/scripts/http-traceroute.html
+https://nmap.org/nsedoc/scripts/http-vhosts.html
+https://nmap.org/nsedoc/scripts/http-webdav-scan.html
+https://nmap.org/nsedoc/scripts/http-apache-server-status.html
+https://nmap.org/nsedoc/scripts/ssl-enum-ciphers.html
+https://nmap.org/nsedoc/scripts/tls-alpn.html
+https://nmap.org/nsedoc/scripts/ssh-hostkey.html
+https://nmap.org/nsedoc/scripts/ssh2-enum-algos.html
+https://nmap.org/nsedoc/scripts/dns-recursion.html
+https://nmap.org/nsedoc/scripts/dns-nsid.html
+https://nmap.org/nsedoc/scripts/smb-protocols.html
+https://nmap.org/nsedoc/scripts/smb2-security-mode.html
+https://nmap.org/nsedoc/scripts/banner.html
+# Bibliotecas para web scraping e desenvolvimento NSE
+https://nmap.org/nsedoc/lib/httpspider.html
+https://nmap.org/nsedoc/lib/url.html
+https://nmap.org/nsedoc/lib/stdnse.html
+https://nmap.org/nsedoc/lib/shortport.html
+https://nmap.org/nsedoc/lib/comm.html
+https://nmap.org/nsedoc/lib/dns.html
+https://nmap.org/nsedoc/lib/ipOps.html
+https://nmap.org/nsedoc/lib/packet.html
+https://nmap.org/nsedoc/lib/tls.html
+https://nmap.org/nsedoc/lib/sslcert.html
+https://nmap.org/nsedoc/lib/stringaux.html
+https://nmap.org/nsedoc/lib/tab.html
+# Fundamentos, instalação e descoberta avançada
+https://nmap.org/book/intro.html
+https://nmap.org/book/nmap-overview-and-demos.html
+https://nmap.org/book/legal-issues.html
+https://nmap.org/book/inst-source.html
+https://nmap.org/book/inst-other-platforms.html
+https://nmap.org/book/inst-removing-nmap.html
+https://nmap.org/book/host-discovery.html
+https://nmap.org/book/host-discovery-find-ips.html
+https://nmap.org/book/host-discovery-algorithms.html
+https://nmap.org/book/port-scanning.html
+# Algoritmos, serviços e fingerprints
+https://nmap.org/book/solution-find-open-port.html
+https://nmap.org/book/port-scanning-algorithms.html
+https://nmap.org/book/scantime-coping.html
+https://nmap.org/book/vscan-technique-demo.html
+https://nmap.org/book/vscan-post-processors.html
+https://nmap.org/book/vscan-community.html
+https://nmap.org/book/vscan-find-service-fast.html
+https://nmap.org/book/osdetect-device-types.html
+https://nmap.org/book/osdetect-guess.html
+https://nmap.org/book/osdetect-unidentified.html
+# NSE e recursos do Zenmap
+https://nmap.org/book/nse-scripts.html
+https://nmap.org/book/nse-vscan.html
+https://nmap.org/book/nse-example-scripts.html
+https://nmap.org/book/nse-implementation.html
+https://nmap.org/book/zenmap.html
+https://nmap.org/book/zenmap-scanning.html
+https://nmap.org/book/zenmap-saving.html
+https://nmap.org/book/zenmap-topology.html
+https://nmap.org/book/zenmap-profile-editor.html
+https://nmap.org/book/zenmap-filter.html
+# Zenmap e formatos de saída
+https://nmap.org/book/zenmap-search.html
+https://nmap.org/book/zenmap-compare.html
+https://nmap.org/book/zenmap-files.html
+https://nmap.org/book/zenmap-conf.html
+https://nmap.org/book/zenmap-command-line.html
+https://nmap.org/book/output.html
+https://nmap.org/book/output-formats-commandline-flags.html
+https://nmap.org/book/output-formats-interactive.html
+https://nmap.org/book/output-formats-normal-output.html
+https://nmap.org/book/output-formats-output-to-database.html
+# Arquivos de dados e esquema XML
+https://nmap.org/book/data-files.html
+https://nmap.org/book/nmap-services.html
+https://nmap.org/book/nmap-service-probes.html
+https://nmap.org/book/nmap-rpc.html
+https://nmap.org/book/nmap-os-db.html
+https://nmap.org/book/nmap-mac-prefixes.html
+https://nmap.org/book/nmap-protocols.html
+https://nmap.org/book/data-files-nse.html
+https://nmap.org/book/data-files-replacing-data-files.html
+https://nmap.org/book/nmap-dtd.html

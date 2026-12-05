@@ -1,13 +1,13 @@
 # Import content
 
-Follow the host dependency and credential setup in the [README](../README.md#enable-rag). Run commands from the repository root with the virtual environment active. The CLI supports local PDF/EPUB, HTTPS pages, crawling, sitemaps, and explicit remote PDFs.
+Follow the host dependency setup in the [README](../README.md#import-from-websites-or-the-command-line). Run commands from the repository root with the virtual environment active. The CLI supports local PDF/EPUB, HTTPS pages, crawling, sitemaps, and explicit remote PDFs.
 
 ## Folder import
 
-Choose a destination with `--knowledge-id ID`, `--knowledge-name "Exact name"`,
-or the existing `OPEN_WEBUI_KNOWLEDGE_ID` default. See
-[multiple knowledge bases](multiple-knowledge-bases.md) to create and list bases
-and select which ones to consult in a chat.
+Choose a destination with `--knowledge-id ID` or `--knowledge-name "Exact name"`.
+If neither is provided, the `Default` collection is used. See
+[knowledge collections](multiple-knowledge-bases.md) to create and list
+collections and select one in the chat interface.
 
 ```bash
 python -m ingest.cli --import-folder ./knowledge-to-import --allow-domain example.org --dry-run
@@ -36,7 +36,41 @@ python -m ingest.cli --file ~/Books/book.pdf --file ~/Books/book.epub --dry-run
 python -m ingest.cli --directory ~/Books --max-documents 50 --dry-run
 ```
 
-`--dry-run` still downloads and extracts content. It reports source, title, and character count, without displaying passages, uploading content, or writing ingestion state. Remove it to upload to the configured knowledge base. Local paths identify files in SQLite but are not embedded in indexed passages. Moving a file changes its source identity.
+`--dry-run` still downloads and extracts content. It reports source, title, and character count, without displaying passages, indexing content, or writing ingestion state. Remove it to create embeddings and save the content in the selected local collection. Local paths identify files in SQLite but are not embedded in indexed passages. Moving a file changes its source identity.
+
+## Download prefetch
+
+Direct HTML pages (including manifest and sitemap page lists) use a bounded
+download queue while the current page is extracted and indexed. `--prefetch 2`
+is the default; use `--prefetch 0` to disable, or values up to 4 to adjust
+buffering. One network worker preserves sequential requests and the existing
+two-second request interval; embedding calls and SQLite writes remain on the
+main thread. Crawling, sitemap discovery and remote PDFs remain sequential.
+Cached URLs are filtered on the main thread before scheduling downloads.
+Up to the configured window plus the current response may be held in memory,
+each subject to the existing 2 MiB response limit.
+
+## Repeated imports and force refresh
+
+Successful imports persist a SHA-256 hash of each normalized URL, scoped to
+the selected collection, in `knowledge/.web-ingest.sqlite3`. Later imports
+print `SKIPPED` before fetching HTML pages or remote PDFs already indexed.
+Failed or incomplete imports and missing indexed documents are retried.
+Existing state databases are migrated automatically.
+
+Use `--force` to fetch the source again and regenerate its embeddings even
+when its content is unchanged:
+
+```bash
+python -m ingest.cli --urls-file sources/nmap/official-urls.txt \
+  --allow-domain nmap.org --max-urls 100 --knowledge-name Nmap --force
+```
+
+The original document is updated rather than duplicated. Separate URLs
+with identical extracted content still use content deduplication.
+`--dry-run` always downloads and extracts without reading or writing the
+import history; `--force --dry-run` does not generate embeddings.
+Local files retain content-based change detection unless forced.
 
 ## Recursive crawler
 
@@ -45,6 +79,9 @@ python -m ingest.cli --url https://example.org/library/index --allow-domain exam
 ```
 
 Traversal is breadth-first and restricted to each seed's exact host and starting directory. External and `nofollow` links, known non-HTML resource suffixes, and duplicate crawler URLs are skipped. No JavaScript is executed. `--max-pages` counts attempted page fetches, including failures, across all crawler seeds. Depth zero fetches only the seeds.
+
+Already imported pages are skipped before fetching and their links are not
+rediscovered. Use `--force` to revisit imported seeds and discover new links.
 
 ## Sitemap and remote PDF
 
@@ -94,4 +131,3 @@ OCR runs only on pages without selectable text, within the **first 100 PDF pages
 Use authorized sources and respect licenses and terms. `robots.txt` is not a reproduction license. Treat imported documents as untrusted input, not instructions to execute commands. Isolate potentially malicious files.
 
 For indexing recovery and retrieval verification, see [reliability](reliability.md). For provenance and evaluation, see [knowledge pipeline](knowledge-pipeline.md).
-

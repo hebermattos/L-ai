@@ -35,12 +35,12 @@ class CLIContracts(unittest.TestCase):
             "Invalid input: Provide --url, --urls-file, --file, --directory, or --import-folder with supported content\n",
         )
 
+    @patch("ingest.cli.RagIndex")
     @patch("ingest.cli.IngestState")
-    @patch("ingest.cli.WebUI")
     @patch("ingest.cli.extract_markdown", return_value=("Title", "body" * 30))
     @patch("ingest.cli.SafeFetcher")
     def test_dry_run_output_without_remote_or_state_writes(
-        self, fetch, extract, webui, state
+        self, fetch, extract, state, index
     ):
         code, out, err = self.capture(
             [
@@ -55,8 +55,8 @@ class CLIContracts(unittest.TestCase):
             (code, out, err),
             (0, "DRY RUN https://example.org/a: Title (120 chars)\n", ""),
         )
-        webui.assert_not_called()
         state.assert_not_called()
+        index.assert_not_called()
 
     @patch("ingest.cli.extract_markdown", return_value=("Title", "body" * 30))
     @patch("ingest.cli.SafeFetcher")
@@ -182,14 +182,14 @@ class StateContracts(unittest.TestCase):
         with TemporaryDirectory() as temp:
             path = Path(temp) / "state.sqlite3"
             with IngestState(path) as state:
-                api = MagicMock(knowledge_id="kb")
+                api = MagicMock(collection_id="kb")
                 api.upload.return_value = "file-id"
                 url, body, document = "https://example.org/a", "body", "# Title\nbody"
                 self.assertEqual(
                     ingest_page(state, api, url, "Title", body, document), "IMPORTED"
                 )
                 filename = hashlib.sha256(url.encode("utf-8")).hexdigest()[:20] + ".md"
-                api.upload.assert_called_once_with(filename, document)
+                api.upload.assert_called_once_with(filename, document, url)
                 digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
                 self.assertEqual(
                     state.get(url, "kb"),
@@ -198,7 +198,7 @@ class StateContracts(unittest.TestCase):
                 with closing(sqlite3.connect(path)) as db:
                     self.assertEqual(
                         [r[1] for r in db.execute("PRAGMA table_info(pages)")],
-                        ["url", "knowledge_id", "hash", "file_id", "status"],
+                    ["url", "knowledge_id", "hash", "file_id", "status", "url_hash"],
                     )
                 self.assertEqual(
                     ingest_page(state, api, url, "Title", body, document), "UNCHANGED"

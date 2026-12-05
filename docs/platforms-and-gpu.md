@@ -1,6 +1,6 @@
 # Platform and GPU setup
 
-L-ai runs Ollama and Open WebUI through Docker Compose. Hardware compatibility is determined by the chosen model and host runtime. The default configuration requires no GPU passthrough.
+L-ai runs Ollama and its local chat interface through Docker Compose. Hardware compatibility is determined by the chosen models and host runtime. The default configuration requires no GPU passthrough.
 
 ## Platform guidance
 
@@ -21,7 +21,7 @@ bash scripts/setup.sh
 docker compose -f compose.yaml ps
 ```
 
-The Ollama API remains private on the Compose network, and the Open WebUI port remains bound to loopback.
+The Ollama API and chat interface ports are bound to loopback for local access only.
 
 ## Optional NVIDIA GPU
 
@@ -41,7 +41,7 @@ docker compose -f compose.yaml -f compose.gpu.nvidia.yaml config --quiet
 docker compose -f compose.yaml -f compose.gpu.nvidia.yaml exec ollama ollama ps
 ```
 
-The overlay reserves NVIDIA GPU devices for Ollama only; Open WebUI remains unchanged. To issue manual Compose commands with this backend, use `docker compose -f compose.yaml -f compose.gpu.nvidia.yaml ...` or export an equivalent `COMPOSE_FILE`. A successful Compose validation checks YAML structure, **not** that the host GPU is usable.
+The overlay reserves NVIDIA GPU devices for Ollama only. To issue manual Compose commands with this backend, use `docker compose -f compose.yaml -f compose.gpu.nvidia.yaml ...` or export an equivalent `COMPOSE_FILE`. A successful Compose validation checks YAML structure, **not** that the host GPU is usable.
 
 ## Optional AMD GPU (ROCm on Linux)
 
@@ -61,7 +61,7 @@ Check the GPU's actual usage with host diagnostics and Ollama logs while running
 
 ## Switching between backends
 
-Change `L_AI_GPU` in `.env` and rerun `bash scripts/setup.sh`. Compose may recreate the Ollama container but the named Ollama and Open WebUI volumes are preserved. Avoid `docker compose down -v`.
+Change `L_AI_GPU` in `.env` and rerun `bash scripts/setup.sh`. Compose may recreate the Ollama container; the named Ollama volume and local knowledge index are preserved. Avoid `docker compose down -v`.
 
 For backend-preserving upgrades and routine Compose commands, see [operations and upgrades](reliability.md#operations-and-upgrades). For memory and model choices, see [model configuration](model-configuration.md).
 

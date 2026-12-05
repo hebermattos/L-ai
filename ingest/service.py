@@ -1,44 +1,36 @@
-"""Resumable ingest workflow; save remote IDs before processing and linking."""
+"""Resumable ingestion workflow for the local RAG index."""
 import hashlib
 
-from .contracts import IngestResult, KnowledgeClient, StateStore
+from .contracts import IngestResult, RagClient, StateStore
 
-def ingest_page(state: StateStore, webui: KnowledgeClient, url: str, title: str,
-                body: str, document: str) -> IngestResult:
-    kb = webui.knowledge_id
+def ingest_page(state: StateStore, rag: RagClient, url: str, title: str,
+                body: str, document: str, *, force: bool = False) -> IngestResult:
+    collection_id = rag.collection_id
     digest = hashlib.sha256(body.encode('utf-8')).hexdigest()
-    old = state.get(url, kb)
+    old = state.get(url, collection_id)
 
-    if old and old['hash'] == digest and old['status'] == 'ready':
-        if webui.knowledge_has_file(old['file_id']):
+    if not force and old and old['hash'] == digest and old['status'] == 'ready':
+        if rag.has_document(old['file_id']):
             return 'UNCHANGED'
-        state.save(url, kb, digest, old['file_id'], 'uploaded')
-        old = {**old, 'status': 'uploaded'}
-
-    if old and old['status'] == 'uploaded':
-        file_id = old['file_id']
-        webui.wait_indexed(file_id)
-        webui.ensure_linked(file_id)
-        if old['hash'] == digest:
-            state.save(url, kb, digest, file_id, 'ready')
-            return 'RECOVERED'
-        # Content changed while the prior upload/link operation was pending.
-        state.save(url, kb, old['hash'], file_id, 'ready')
 
     if old:
-        # Store pending update before calling remote endpoint; repeat on retry.
-        state.save(url, kb, digest, old['file_id'], 'updating')
-        webui.update_content(old['file_id'], document)
-        state.save(url, kb, digest, old['file_id'], 'ready')
-        return 'UPDATED'
+        if old['status'] == 'updating' and rag.has_document(old['file_id']):
+            rag.update_content(old['file_id'], document)
+            state.save(url, collection_id, digest, old['file_id'], 'ready')
+            return 'UPDATED'
+        if not force and old['hash'] == digest and rag.has_document(old['file_id']):
+            state.save(url, collection_id, digest, old['file_id'], 'ready')
+            return 'RECOVERED'
+        if rag.has_document(old['file_id']):
+            state.save(url, collection_id, digest, old['file_id'], 'updating')
+            rag.update_content(old['file_id'], document)
+            state.save(url, collection_id, digest, old['file_id'], 'ready')
+            return 'UPDATED'
 
-    if state.duplicate(digest, kb, except_url=url):
+    if state.duplicate(digest, collection_id, except_url=url):
         return 'DUPLICATE CONTENT'
 
     filename = hashlib.sha256(url.encode('utf-8')).hexdigest()[:20] + '.md'
-    file_id = webui.upload(filename, document)
-    state.save(url, kb, digest, file_id, 'uploaded')
-    webui.wait_indexed(file_id)
-    webui.ensure_linked(file_id)
-    state.save(url, kb, digest, file_id, 'ready')
+    file_id = rag.upload(filename, document, url)
+    state.save(url, collection_id, digest, file_id, 'ready')
     return 'IMPORTED'

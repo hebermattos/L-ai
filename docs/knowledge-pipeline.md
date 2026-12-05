@@ -6,13 +6,13 @@ Use this guide to evaluate and maintain a knowledge base after following the [im
 
 1. **Collect:** use authorized URLs, crawling, sitemaps, or PDF/EPUB documents. Run `--dry-run` before indexing. See [import options and limits](advanced-import.md).
 2. **Extract and normalize:** Trafilatura for HTML, PyMuPDF for PDF, EbookLib for EPUB, and optional Tesseract OCR.
-3. **Index:** configure `OPEN_WEBUI_API_KEY` and `OPEN_WEBUI_KNOWLEDGE_ID`; remove `--dry-run` to upload to Open WebUI Knowledge.
-4. **Retrieve:** attach the knowledge base to the `lai` model/chat and ask specific questions. **Successful indexing does not prove that responses used retrieved documents.**
+3. **Index:** remove `--dry-run` to chunk content, generate Ollama embeddings, and save it to the local SQLite index.
+4. **Retrieve:** select the collection in the local chat interface and ask specific questions. **Successful indexing does not prove that responses used retrieved documents.**
 5. **Evaluate:** verify source attribution, fidelity, and retrieval using questions with documented answers.
 
-For independent topics or projects, use [multiple knowledge bases](multiple-knowledge-bases.md).
-Import state and duplicate detection are scoped to each base ID; choose the
-destination with `--knowledge-id` or `--knowledge-name`.
+For independent topics or projects, use [knowledge collections](multiple-knowledge-bases.md).
+Import state and duplicate detection are scoped to each collection ID; choose
+the destination with `--knowledge-id` or `--knowledge-name`.
 
 ## Metadata and provenance
 
@@ -20,7 +20,13 @@ HTML records the title, URL, and collection date. PDF records the title/author w
 
 ## Incremental updates
 
-Each run downloads permitted content, extracts text, and compares SHA-256 hashes. Unchanged documents are not reindexed, but **collection still generates HTTP traffic** (ETag/Last-Modified conditional requests are not supported). See [failure recovery](reliability.md) for interrupted operations.
+Successful web imports persist a SHA-256 hash of the normalized URL per
+collection. Later runs skip those URLs before downloading, provided the
+indexed document still exists. Use `--force` to fetch again and regenerate
+embeddings. Dry runs always fetch and extract without consulting the import
+history. New URLs and local files also use content hashes for deduplication.
+ETag/Last-Modified conditional requests are not supported. See
+[failure recovery](reliability.md) for interrupted operations.
 
 ## Optional scheduling
 
@@ -30,7 +36,7 @@ No schedule is installed by default. For cron, provide credentials through secur
 0 3 * * * cd /home/USER/L-ai && /usr/bin/flock -n /tmp/lai-ingest.lock /home/USER/L-ai/.venv/bin/python -m ingest.cli --urls-file urls.txt --allow-domain example.org >> /home/USER/lai-ingest.log 2>&1
 ```
 
-Cron typically does not inherit your interactive shell variables. Supply `OPEN_WEBUI_API_KEY` and `OPEN_WEBUI_KNOWLEDGE_ID` through private user/service configuration, not Git, public cron definitions, or CLI arguments. `flock` prevents concurrent imports into the same state database.
+Cron typically does not inherit your interactive shell variables. Ensure Docker's Ollama service is running and pass collection selection directly to the import command if needed. `flock` prevents concurrent imports into the same state database.
 
 ## Retrieval metrics
 
@@ -38,11 +44,10 @@ Cron typically does not inherit your interactive shell variables. Supply `OPEN_W
 python -m ingest.evaluate tests/fixtures/retrieval_cases.json
 ```
 
-The JSON contains `relevant_sources` and `retrieved_sources`; the evaluator computes `hit_at_k` and MRR from labeled sources. The included fixture is **synthetic**, demonstrates the expected format only, and does not establish real retrieval quality. Replace it with actual observed retrieval results from Open WebUI to compare methods.
+The JSON contains `relevant_sources` and `retrieved_sources`; the evaluator computes `hit_at_k` and MRR from labeled sources. The included fixture is **synthetic**, demonstrates the expected format only, and does not establish real retrieval quality. Replace it with actual observed retrieval results to compare methods.
 
-Hybrid retrieval and reranking may be configured in Open WebUI **if supported by the installed version**. This project does not install external rerankers or a separate vector database. Evaluate real question sets and RAM usage before enabling additional models.
+Retrieval uses cosine similarity over Ollama embeddings. The project does not install external rerankers or a separate vector database. Evaluate real question sets and RAM usage before enabling additional models.
 
 ## Security and limits
 
 Collect only authorized material, respecting copyright, licenses, and `robots.txt`. Documents and web pages are untrusted input; never treat embedded commands as user instructions. Process potentially malicious files in isolation. See [validation and limitations](reliability.md).
-

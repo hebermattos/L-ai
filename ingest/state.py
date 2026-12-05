@@ -1,4 +1,5 @@
 """Durable per-(URL, KB) ingest state with migration of the original schema."""
+import hashlib
 import sqlite3
 from pathlib import Path
 from types import TracebackType
@@ -33,6 +34,13 @@ class IngestState:
                     self.db.execute("DROP TABLE pages_legacy")
             else:
                 self._create()
+            columns = {row[1] for row in self.db.execute("PRAGMA table_info(pages)")}
+            if 'url_hash' not in columns:
+                self.db.execute("ALTER TABLE pages ADD COLUMN url_hash TEXT NOT NULL DEFAULT ''")
+                for (url,) in self.db.execute("SELECT DISTINCT url FROM pages").fetchall():
+                    self.db.execute("UPDATE pages SET url_hash=? WHERE url=?",
+                                    (self.url_hash(url), url))
+            self.db.execute("CREATE INDEX IF NOT EXISTS pages_url_hash_idx ON pages(knowledge_id,url_hash)")
             self.db.execute("CREATE INDEX IF NOT EXISTS pages_hash_idx ON pages(knowledge_id,hash,status)")
             self.db.commit()
         except Exception:
@@ -46,9 +54,13 @@ class IngestState:
             CHECK(status IN ('uploaded','updating','ready')),
             PRIMARY KEY(url,knowledge_id))""")
 
+    @staticmethod
+    def url_hash(url: str) -> str:
+        return hashlib.sha256(url.encode('utf-8')).hexdigest()
+
     def get(self, url: str, knowledge_id: str) -> PageState | None:
-        row = self.db.execute("SELECT hash,file_id,status FROM pages WHERE url=? AND knowledge_id=?",
-                              (url, knowledge_id)).fetchone()
+        row = self.db.execute("SELECT hash,file_id,status FROM pages WHERE url_hash=? AND knowledge_id=? AND url=?",
+                              (self.url_hash(url), knowledge_id, url)).fetchone()
         return cast(PageState, dict(zip(('hash','file_id','status'), row))) if row else None
 
     def duplicate(self, digest: str, knowledge_id: str, except_url: str) -> tuple[str] | None:
@@ -61,10 +73,10 @@ class IngestState:
         if status not in ('uploaded','updating','ready'):
             raise ValueError("Invalid ingestion status")
         with self.db:
-            self.db.execute("""INSERT INTO pages(url,knowledge_id,hash,file_id,status) VALUES (?,?,?,?,?)
+            self.db.execute("""INSERT INTO pages(url,knowledge_id,hash,file_id,status,url_hash) VALUES (?,?,?,?,?,?)
                 ON CONFLICT(url,knowledge_id) DO UPDATE SET
-                hash=excluded.hash,file_id=excluded.file_id,status=excluded.status""",
-                (url,knowledge_id,digest,file_id,status))
+                hash=excluded.hash,file_id=excluded.file_id,status=excluded.status,url_hash=excluded.url_hash""",
+                (url,knowledge_id,digest,file_id,status,self.url_hash(url)))
 
     def close(self) -> None:
         self.db.close()

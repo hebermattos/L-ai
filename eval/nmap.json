@@ -1,0 +1,22 @@
+[
+  {"id":"syn-scan","question":"Como funciona a varredura TCP SYN com -sS?","expected_sources":["https://nmap.org/book/synscan.html"],"answer_terms":[["-sS"],["SYN"]]},
+  {"id":"connect-scan","question":"Quando usar TCP connect -sT em vez de SYN?","expected_sources":["https://nmap.org/book/scan-methods-connect-scan.html"],"answer_terms":[["-sT"],["connect","conexão"]]},
+  {"id":"udp-scan","question":"O que significa open|filtered em uma varredura UDP -sU?","expected_sources":["https://nmap.org/book/scan-methods-udp-scan.html"],"answer_terms":[["-sU"],["open|filtered"]]},
+  {"id":"target-list","question":"Como fornecer uma lista de alvos usando -iL?","expected_sources":["https://nmap.org/book/man-target-specification.html"],"answer_terms":[["-iL"],["arquivo","file"]]},
+  {"id":"host-discovery","question":"Qual a diferença entre -sn e -Pn na descoberta de hosts?","expected_sources":["https://nmap.org/book/man-host-discovery.html"],"answer_terms":[["-sn"],["-Pn"]]},
+  {"id":"port-range","question":"Como selecionar portas TCP e UDP com -p e especificar todas as portas?","expected_sources":["https://nmap.org/book/man-port-specification.html"],"answer_terms":[["-p"],["65535","-p-"]]},
+  {"id":"version","question":"O que faz -sV e como --version-intensity controla a detecção?","expected_sources":["https://nmap.org/book/man-version-detection.html"],"answer_terms":[["-sV"],["--version-intensity"]]},
+  {"id":"os-detection","question":"Para que serve -O na identificação do sistema operacional?","expected_sources":["https://nmap.org/book/man-os-detection.html"],"answer_terms":[["-O"],["sistema operacional","operating system"]]},
+  {"id":"nse-args","question":"Como passar parâmetros NSE com --script-args?","expected_sources":["https://nmap.org/book/nse-usage.html"],"answer_terms":[["--script-args"]]},
+  {"id":"timing","question":"Qual a diferença entre os perfis de tempo -T0 e -T4?","expected_sources":["https://nmap.org/book/performance-timing-templates.html"],"answer_terms":[["-T0"],["-T4"]]},
+  {"id":"xml-output","question":"Como salvar uma varredura em XML usando -oX?","expected_sources":["https://nmap.org/book/output-formats-xml-output.html"],"answer_terms":[["-oX"],["XML"]]},
+  {"id":"ndiff","question":"Como o Ndiff compara resultados de duas varreduras?","expected_sources":["https://nmap.org/book/ndiff-man.html"],"answer_terms":[["ndiff"],["XML"]]},
+  {"id":"http-title","question":"O que o script http-title extrai de um servidor web?","expected_sources":["https://nmap.org/nsedoc/scripts/http-title.html"],"answer_terms":[["http-title"],["título","title"]]},
+  {"id":"http-headers","question":"Como http-headers obtém os cabeçalhos HTTP e quando usar useget?","expected_sources":["https://nmap.org/nsedoc/scripts/http-headers.html"],"answer_terms":[["http-headers"],["HEAD"],["useget"]]},
+  {"id":"http-methods","question":"O que http-methods identifica a partir de OPTIONS?","expected_sources":["https://nmap.org/nsedoc/scripts/http-methods.html"],"answer_terms":[["http-methods"],["OPTIONS"]]},
+  {"id":"robots","question":"O que faz http-robots.txt e quais informações ele apresenta?","expected_sources":["https://nmap.org/nsedoc/scripts/http-robots.txt.html"],"answer_terms":[["robots.txt"]]},
+  {"id":"tls-ciphers","question":"Como ssl-enum-ciphers identifica cifras TLS aceitas?","expected_sources":["https://nmap.org/nsedoc/scripts/ssl-enum-ciphers.html"],"answer_terms":[["ssl-enum-ciphers"],["TLS","SSL"]]},
+  {"id":"certificate","question":"Que informações do certificado são mostradas pelo ssl-cert?","expected_sources":["https://nmap.org/nsedoc/scripts/ssl-cert.html"],"answer_terms":[["ssl-cert"],["certificado","certificate"]]},
+  {"id":"http-spider","question":"Como a biblioteca httpspider permite percorrer páginas e limitar o crawler?","expected_sources":["https://nmap.org/nsedoc/lib/httpspider.html"],"answer_terms":[["httpspider"],["crawler","rastreador"]]},
+  {"id":"smb-protocols","question":"Como smb-protocols lista os dialetos SMB suportados?","expected_sources":["https://nmap.org/nsedoc/scripts/smb-protocols.html"],"answer_terms":[["smb-protocols"],["SMB"]]}
+]

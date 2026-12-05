@@ -11,19 +11,9 @@ if ! docker compose version >/dev/null 2>&1; then
   echo "Docker Compose v2 plugin not found." >&2
   exit 1
 fi
-if ! command -v openssl >/dev/null 2>&1; then
-  echo "OpenSSL not found; install openssl to generate a local secret." >&2
-  exit 1
-fi
 if [[ ! -f .env ]]; then
-  umask 077
-  printf 'WEBUI_SECRET_KEY=%s\n' "$(openssl rand -hex 32)" > .env
-  echo "Secret generated in .env (not tracked by Git)."
-fi
-
-if grep -q 'replace-me-with-a-random-secret' .env; then
-  echo "Replace the example secret in .env with a random value." >&2
-  exit 1
+  cp .env.example .env
+  echo "Default settings copied to .env."
 fi
 
 # Read only the known configuration values; do not execute .env as shell code.
@@ -34,6 +24,22 @@ read_env_setting() {
   fi
 }
 
+app_uid="${L_AI_UID:-$(read_env_setting L_AI_UID)}"
+app_uid="${app_uid:-$(id -u)}"
+app_gid="${L_AI_GID:-$(read_env_setting L_AI_GID)}"
+app_gid="${app_gid:-$(id -g)}"
+if [[ ! "$app_uid" =~ ^[0-9]+$ || ! "$app_gid" =~ ^[0-9]+$ ]]; then
+  echo "L_AI_UID and L_AI_GID must be numeric user and group IDs." >&2
+  exit 1
+fi
+for setting in "L_AI_UID=$app_uid" "L_AI_GID=$app_gid"; do
+  if ! grep -q "^${setting%%=*}=" .env; then
+    printf '%s\n' "$setting" >> .env
+  fi
+done
+export L_AI_UID="$app_uid"
+export L_AI_GID="$app_gid"
+
 model="${L_AI_MODEL:-$(read_env_setting L_AI_MODEL)}"
 model="${model:-qwen3:4b-instruct}"
 context_length="${L_AI_CONTEXT_LENGTH:-$(read_env_setting L_AI_CONTEXT_LENGTH)}"
@@ -42,6 +48,10 @@ num_parallel="${OLLAMA_NUM_PARALLEL:-$(read_env_setting OLLAMA_NUM_PARALLEL)}"
 num_parallel="${num_parallel:-1}"
 max_loaded_models="${OLLAMA_MAX_LOADED_MODELS:-$(read_env_setting OLLAMA_MAX_LOADED_MODELS)}"
 max_loaded_models="${max_loaded_models:-1}"
+embed_model="${L_AI_EMBED_MODEL:-$(read_env_setting L_AI_EMBED_MODEL)}"
+embed_model="${embed_model:-nomic-embed-text}"
+chat_model="${L_AI_CHAT_MODEL:-$(read_env_setting L_AI_CHAT_MODEL)}"
+chat_model="${chat_model:-lai}"
 gpu_backend="${L_AI_GPU:-$(read_env_setting L_AI_GPU)}"
 gpu_backend="${gpu_backend:-none}"
 
@@ -58,6 +68,14 @@ esac
 
 if [[ ! "$model" =~ ^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$ ]]; then
   echo "L_AI_MODEL must be a valid Ollama model reference." >&2
+  exit 1
+fi
+if [[ ! "$embed_model" =~ ^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$ ]]; then
+  echo "L_AI_EMBED_MODEL must be a valid Ollama model reference." >&2
+  exit 1
+fi
+if [[ ! "$chat_model" =~ ^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$ ]]; then
+  echo "L_AI_CHAT_MODEL must be a valid Ollama model reference." >&2
   exit 1
 fi
 for value in "$context_length" "$num_parallel" "$max_loaded_models"; do
@@ -80,8 +98,11 @@ sed -e "1s|^FROM .*|FROM ${model}|" \
 
 docker compose up -d
 docker compose exec -T ollama ollama pull "$model"
+docker compose exec -T ollama ollama pull "$embed_model"
+if [[ "$chat_model" != "lai" && "$chat_model" != "$model" ]]; then
+  docker compose exec -T ollama ollama pull "$chat_model"
+fi
 docker compose exec -T ollama sh -c 'cat > /tmp/lai-Modelfile && ollama create lai -f /tmp/lai-Modelfile' < "$generated_modelfile"
 
 echo
-echo "Setup complete. Open http://localhost:3000 and select the lai model."
-echo "Import documents under Workspace -> Knowledge to enable RAG."
+echo "Setup complete. Open http://localhost:3000 to chat with lai and manage documents."

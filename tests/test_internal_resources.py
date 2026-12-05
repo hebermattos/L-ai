@@ -2,7 +2,6 @@
 
 from contextlib import redirect_stderr, redirect_stdout
 import io
-import os
 from pathlib import Path
 import sqlite3
 from tempfile import TemporaryDirectory
@@ -13,7 +12,6 @@ from ingest.cli import run
 from ingest.documents import DocumentError, extract_pdf_body
 from ingest.state import IngestState
 from ingest.web import SafeFetcher
-from ingest.webui import WebUI, WebUIError
 
 
 class ResourceTests(unittest.TestCase):
@@ -39,20 +37,12 @@ class ResourceTests(unittest.TestCase):
             with IngestState(path) as reopened:
                 self.assertEqual(reopened.get("source", "kb")["file_id"], "file")
 
-    @patch("ingest.webui.requests.Session")
-    def test_http_session_closes_on_error(self, session):
-        with self.assertRaises(RuntimeError):
-            with WebUI("http://127.0.0.1:3000", "secret", "kb"):
-                raise RuntimeError("stop")
-        session.return_value.close.assert_called_once_with()
-
-    @patch.dict(os.environ, {"OPEN_WEBUI_API_KEY": "secret"})
     @patch("ingest.cli.SafeFetcher")
     @patch("ingest.cli.IngestState")
-    @patch("ingest.cli.WebUI")
+    @patch("ingest.cli.RagIndex")
     @patch("ingest.cli.execute_sources")
     def test_cli_closes_both_resources_for_success_and_unexpected_error(
-        self, execute, webui, state, fetch
+        self, execute, index, state, fetch
     ):
         args = [
             "--url",
@@ -69,14 +59,13 @@ class ResourceTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "unexpected"):
                 run(args)
         self.assertEqual(state.return_value.close.call_count, 2)
-        self.assertEqual(webui.return_value.close.call_count, 2)
+        self.assertEqual(index.return_value.close.call_count, 2)
 
-    @patch.dict(os.environ, {"OPEN_WEBUI_API_KEY": "secret"})
     @patch("ingest.cli.SafeFetcher")
     @patch("ingest.cli.IngestState", side_effect=OSError("database unavailable"))
-    @patch("ingest.cli.WebUI")
-    def test_cli_closes_http_session_if_state_initialization_fails(
-        self, webui, state, fetch
+    @patch("ingest.cli.RagIndex")
+    def test_cli_closes_index_if_state_initialization_fails(
+        self, index, state, fetch
     ):
         with self.assertRaises(OSError):
             run(
@@ -89,7 +78,7 @@ class ResourceTests(unittest.TestCase):
                     "kb",
                 ]
             )
-        webui.return_value.close.assert_called_once_with()
+        index.return_value.close.assert_called_once_with()
 
 
 class TimingTests(unittest.TestCase):
@@ -108,41 +97,6 @@ class TimingTests(unittest.TestCase):
         sleep.assert_called_once_with(1.0)
         response.release_conn.assert_called_once_with()
         pool.return_value.close.assert_called_once_with()
-
-    def test_polling_completion_and_timeout_without_real_sleep(self):
-        for completed in (True, False):
-            with self.subTest(completed=completed):
-                current = [0.0]
-                delays = []
-
-                def sleep(seconds):
-                    delays.append(seconds)
-                    current[0] += seconds
-
-                with WebUI(
-                    "http://localhost:3000",
-                    "secret",
-                    "kb",
-                    clock=lambda: current[0],
-                    sleep=sleep,
-                ) as api:
-                    api._request = MagicMock(
-                        side_effect=[
-                            {"status": "pending"},
-                            {"status": "completed" if completed else "pending"},
-                        ]
-                    )
-                    if completed:
-                        api.wait_indexed("file", seconds=3)
-                        self.assertEqual(delays, [2])
-                    else:
-                        with self.assertRaisesRegex(
-                            WebUIError, "Timed out waiting for file processing"
-                        ):
-                            api.wait_indexed("file", seconds=3)
-                        self.assertEqual(delays, [2, 2])
-                    self.assertEqual(api._request.call_count, 2)
-
 
 class PDFExtractionTests(unittest.TestCase):
     def test_corrupt_local_pdf_does_not_stop_batch(self):

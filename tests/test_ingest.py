@@ -6,7 +6,6 @@ from unittest.mock import MagicMock, patch
 
 from ingest.cli import list_urls
 from ingest.web import SafeFetcher, SourceRejected, normalized_url, public_addresses
-from ingest.webui import WebUI
 
 
 DOMAINS = {"example.org"}
@@ -36,6 +35,21 @@ class UrlSafetyTests(unittest.TestCase):
     def test_public_only_dns(self, getaddrinfo):
         getaddrinfo.return_value = [(None, None, None, None, ("8.8.8.8", 443))]
         self.assertEqual(public_addresses("example.org"), ["8.8.8.8"])
+
+    @patch("ingest.web.socket.getaddrinfo")
+    def test_dual_stack_prefers_ipv4_and_keeps_ipv6_only(self, getaddrinfo):
+        ipv6 = (None, None, None, None, ("2606:4700:4700::1111", 443))
+        getaddrinfo.return_value = [ipv6, (None, None, None, None, ("8.8.8.8", 443))]
+        self.assertEqual(public_addresses("example.org"), ["8.8.8.8", "2606:4700:4700::1111"])
+        getaddrinfo.return_value = [ipv6]
+        self.assertEqual(public_addresses("example.org"), ["2606:4700:4700::1111"])
+
+    @patch("ingest.web.socket.getaddrinfo")
+    def test_dual_stack_rejects_private_ipv6(self, getaddrinfo):
+        getaddrinfo.return_value = [(None, None, None, None, ("8.8.8.8", 443)),
+                                    (None, None, None, None, ("::1", 443))]
+        with self.assertRaises(SourceRejected):
+            public_addresses("example.org")
 
     def test_robots_disallow(self):
         fetcher = SafeFetcher(DOMAINS, pause=0)
@@ -74,36 +88,6 @@ class UrlSafetyTests(unittest.TestCase):
             file.write_text("# comment\nhttps://example.org/a\nhttps://example.org/a\n")
             args = argparse.Namespace(url=[], urls_file=file, allow_domain=["example.org"], max_urls=25)
             self.assertEqual(list_urls(args), ["https://example.org/a"])
-
-
-class ApiTests(unittest.TestCase):
-    def test_only_local_api(self):
-        with self.assertRaises(ValueError):
-            WebUI("https://example.org", "token", "kb")
-        with self.assertRaises(ValueError):
-            WebUI("http://127.0.0.1:8080", "token", "kb")
-
-    @patch("ingest.webui.requests.Session")
-    def test_upload_poll_and_link(self, session_cls):
-        session = session_cls.return_value
-        responses = []
-        for data in ({"id": "file123"}, {"status": "completed"}, {"id": "kb"}):
-            response = MagicMock()
-            response.status_code = 200
-            response.json.return_value = data
-            responses.append(response)
-        session.request.side_effect = responses
-        client = WebUI("http://127.0.0.1:3000", "token", "kb")
-        file_id = client.upload("page.md", "# title\nbody")
-        client.wait_indexed(file_id, 10)
-        client.add_to_knowledge(file_id)
-        paths = [call.args[1] for call in session.request.call_args_list]
-        self.assertEqual(paths, [
-            "http://127.0.0.1:3000/api/v1/files/",
-            "http://127.0.0.1:3000/api/v1/files/file123/process/status",
-            "http://127.0.0.1:3000/api/v1/knowledge/kb/file/add",
-        ])
-        self.assertFalse(session.trust_env)
 
 
 if __name__ == "__main__":

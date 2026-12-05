@@ -8,6 +8,7 @@ class ProjectConfigurationTests(unittest.TestCase):
     def test_required_files_exist(self):
         for path in [
             "compose.yaml",
+            "Dockerfile",
             ".env.example",
             "config/Modelfile",
             "scripts/setup.sh",
@@ -16,16 +17,13 @@ class ProjectConfigurationTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertTrue((ROOT / path).is_file())
 
-    def test_ollama_internal_only(self):
+    def test_services_are_loopback_bound(self):
         compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
-        ollama_section = compose.split("  ollama:", 1)[1].split("  open-webui:", 1)[0]
-        self.assertNotIn("ports:", ollama_section)
         self.assertIn("http://ollama:11434", compose)
-        self.assertIn("127.0.0.1:3000:8080", compose)
-
-    def test_webui_requires_a_secret(self):
-        compose = (ROOT / "compose.yaml").read_text(encoding="utf-8")
-        self.assertIn("WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?", compose)
+        self.assertIn('"127.0.0.1:11434:11434"', compose)
+        self.assertIn('"127.0.0.1:3000:3000"', compose)
+        self.assertIn("L_AI_HOST: 0.0.0.0", compose)
+        self.assertNotIn("open-webui", compose)
 
     def test_knowledge_directory_ignored(self):
         ignored = (ROOT / ".gitignore").read_text(encoding="utf-8")
@@ -38,10 +36,10 @@ class ProjectConfigurationTests(unittest.TestCase):
         self.assertIn("FROM qwen3:4b-instruct", modelfile)
         self.assertIn("PARAMETER num_ctx 8192", modelfile)
 
-    def test_setup_creates_secret_and_model(self):
+    def test_setup_starts_local_models_and_web_app(self):
         setup = (ROOT / "scripts/setup.sh").read_text(encoding="utf-8")
-        self.assertIn("openssl rand -hex 32", setup)
         self.assertIn("ollama create lai", setup)
+        self.assertIn('ollama pull "$embed_model"', setup)
         self.assertIn("L_AI_MODEL", setup)
         self.assertIn("L_AI_CONTEXT_LENGTH", setup)
         self.assertIn("OLLAMA_NUM_PARALLEL", setup)

@@ -39,6 +39,8 @@ class MigrationRollbackTests(unittest.TestCase):
             "CREATE TABLE pages(",
             "INSERT INTO pages(url",
             "DROP TABLE pages_legacy",
+            "ALTER TABLE pages ADD COLUMN url_hash",
+            "CREATE INDEX IF NOT EXISTS pages_url_hash_idx",
             "CREATE INDEX IF NOT EXISTS pages_hash_idx",
         )
         real_connect = sqlite3.connect

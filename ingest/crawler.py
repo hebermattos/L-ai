@@ -1,6 +1,6 @@
 """Bounded, same-site link discovery; never bypass SafeFetcher's SSRF/robots policies."""
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from html.parser import HTMLParser
 from typing import cast
 from urllib.parse import urljoin, urlsplit
@@ -48,7 +48,7 @@ def discover_links(html: bytes, parent: str, domains: set[str], path_prefix: str
 
 
 def crawl(fetcher: SourceFetcher, seeds: list[str], max_pages: int = 25,
-          max_depth: int = 2) -> Iterator[CrawlItem]:
+          max_depth: int = 2, *, should_skip: Callable[[str], bool] | None = None) -> Iterator[CrawlItem]:
     """Yield (url, html, error); errors are reported without killing the crawl.
 
     Each seed is restricted to its exact host and starting URL's directory;
@@ -66,6 +66,8 @@ def crawl(fetcher: SourceFetcher, seeds: list[str], max_pages: int = 25,
     count = 0
     while pending and count < max_pages:
         url, depth, host, prefix = pending.popleft()
+        if should_skip is not None and should_skip(url):
+            continue
         count += 1
         try:
             html = fetcher.get(url)

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>L-ai — Assistente local</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="layout">
+    <aside class="sidebar">
+      <header>
+        <p class="eyebrow">OLLAMA · RAG LOCAL</p>
+        <h1>L-ai</h1>
+      </header>
+      <section>
+        <label for="collection">Base de conhecimento</label>
+        <select id="collection"></select>
+      </section>
+      <form id="upload-form">
+        <label for="file">Adicionar documentos</label>
+        <input id="file" name="file" type="file" accept=".pdf,.epub,.txt,.md,.markdown" required>
+        <button type="submit" class="secondary">Enviar e indexar</button>
+        <p class="hint">PDF, EPUB, TXT ou Markdown. Máximo de 30 MiB.</p>
+      </form>
+      <section class="documents">
+        <h2>Documentos</h2>
+        <ul id="documents"></ul>
+      </section>
+    </aside>
+    <section class="chat">
+      <div class="chat-header">
+        <div>
+          <p class="eyebrow">SEU ASSISTENTE</p>
+          <h2>Converse com seus documentos</h2>
+        </div>
+        <span class="local-badge">● Local</span>
+      </div>
+      <div id="messages" class="messages" aria-live="polite">
+        <div class="welcome">
+          <h3>Como posso ajudar?</h3>
+          <p>Adicione documentos ao lado e faça uma pergunta. As respostas incluem fontes quando houver conteúdo relevante.</p>
+        </div>
+      </div>
+      <form id="chat-form" class="composer">
+        <textarea id="question" rows="1" placeholder="Pergunte algo..." maxlength="8000" required></textarea>
+        <button type="submit" aria-label="Enviar pergunta">↑</button>
+      </form>
+      <p class="footer-note">Respostas geradas localmente pelo Ollama podem conter erros. Confira as fontes.</p>
+    </section>
+  </main>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

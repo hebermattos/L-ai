@@ -32,14 +32,15 @@ class ConfigurableModelSetupTests(unittest.TestCase):
             "fi\n", encoding="utf-8")
         docker.chmod(0o755)
         (self.root / ".env").write_text(
-            "WEBUI_SECRET_KEY=test-only-generated-secret\n", encoding="utf-8")
+            "L_AI_EMBED_MODEL=nomic-embed-text\n", encoding="utf-8")
         self.log = self.root / "docker.log"
         self.generated = self.root / "rendered.Modelfile"
 
     def execute(self, overrides=None):
         env = os.environ.copy()
         for key in ("L_AI_MODEL", "L_AI_CONTEXT_LENGTH", "OLLAMA_NUM_PARALLEL",
-                    "OLLAMA_MAX_LOADED_MODELS", "L_AI_GPU", "COMPOSE_FILE"):
+                    "OLLAMA_MAX_LOADED_MODELS", "L_AI_EMBED_MODEL", "L_AI_CHAT_MODEL",
+                    "L_AI_GPU", "COMPOSE_FILE"):
             env.pop(key, None)
         env.update({
             "PATH": f"{self.bin_dir}:{env['PATH']}",
@@ -58,6 +59,7 @@ class ConfigurableModelSetupTests(unittest.TestCase):
         self.assertIn("FROM qwen3:4b-instruct", self.generated.read_text())
         self.assertIn("PARAMETER num_ctx 8192", self.generated.read_text())
         self.assertIn("ollama pull qwen3:4b-instruct", self.log.read_text())
+        self.assertIn("ollama pull nomic-embed-text", self.log.read_text())
         self.assertEqual(
             (ROOT / "config/Modelfile").read_text(),
             (self.root / "config/Modelfile").read_text(),
@@ -99,6 +101,8 @@ class ConfigurableModelSetupTests(unittest.TestCase):
     def test_rejects_invalid_settings_before_docker_start(self):
         for overrides in (
             {"L_AI_MODEL": "model;unexpected"},
+            {"L_AI_EMBED_MODEL": "embedding;unexpected"},
+            {"L_AI_CHAT_MODEL": "chat;unexpected"},
             {"L_AI_CONTEXT_LENGTH": "0"},
             {"OLLAMA_NUM_PARALLEL": "-1"},
             {"OLLAMA_MAX_LOADED_MODELS": "two"},
@@ -110,6 +114,11 @@ class ConfigurableModelSetupTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 if self.log.exists():
                     self.assertNotIn("compose up -d", self.log.read_text())
+
+    def test_custom_chat_model_is_pulled(self):
+        result = self.execute({"L_AI_CHAT_MODEL": "llama3.2:3b"})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ollama pull llama3.2:3b", self.log.read_text())
 
 
 if __name__ == "__main__":

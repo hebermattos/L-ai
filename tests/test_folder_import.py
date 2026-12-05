@@ -79,7 +79,7 @@ class FolderImportTests(TestCase):
             self.assertEqual(result, 0)
             crawler.assert_called_once_with(
                 fetcher.return_value,
-                ["https://example.org/docs/start"], 25, 2)
+                ["https://example.org/docs/start"], 25, 2, should_skip=None)
             fetcher.return_value.get.assert_called_once_with(
                 "https://example.org/direct")
             self.assertEqual(extract.call_count, 2)

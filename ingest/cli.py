@@ -8,10 +8,12 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from itertools import chain
 import os
+import re
 from pathlib import Path
 import sys
 
 import trafilatura
+from bs4 import BeautifulSoup
 
 from .contracts import CrawlItem, SourceFetcher
 from .crawler import crawl
@@ -20,14 +22,15 @@ from .remote import read_remote_pdf
 from .documents import file_paths, format_document, read_document
 from .folder import discover_import_folder
 from .manifests import read_url_lines
+from .prefetch import prefetch_pages
 from .service import ingest_page
 from .state import IngestState
 from .web import SafeFetcher, SourceRejected, normalized_url
-from .webui import WebUI, WebUIError
+from .rag import RagError, RagIndex, RagKnowledge
 
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="L-ai: approved web pages and local documents -> Open WebUI RAG")
+    p = argparse.ArgumentParser(description="L-ai: approved web pages and local documents -> local Ollama RAG")
     p.add_argument("--url", action="append", default=[])
     p.add_argument("--urls-file", type=Path)
     p.add_argument("--allow-domain", action="append", default=[])
@@ -42,15 +45,18 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     p.add_argument("--max-documents", type=int, default=50)
     p.add_argument("--ocr", action="store_true", help="Use local Tesseract only for scanned PDF pages")
     knowledge = p.add_mutually_exclusive_group()
-    knowledge.add_argument("--knowledge-id", help="Target base ID; overrides OPEN_WEBUI_KNOWLEDGE_ID")
-    knowledge.add_argument("--knowledge-name", help="Exact, unique base name; overrides the environment ID")
-    p.add_argument("--webui-url", default="http://127.0.0.1:3000")
+    knowledge.add_argument("--knowledge-id", help="Target local collection ID (default: default)")
+    knowledge.add_argument("--knowledge-name", help="Exact local collection name")
+    p.add_argument("--index", type=Path, default=Path("knowledge/rag.sqlite3"))
+    p.add_argument("--ollama-url", default=os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434"))
+    p.add_argument("--embedding-model", default=os.getenv("L_AI_EMBED_MODEL", "nomic-embed-text"))
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--force", action="store_true", help="Refetch imported URLs and regenerate their embeddings")
+    p.add_argument("--prefetch", type=int, choices=range(5), default=2,
+                   help="Buffer 0..4 direct HTML downloads during indexing (default: 2; 0 disables)")
     p.add_argument("--state", type=Path, default=Path("knowledge/.web-ingest.sqlite3"))
     p.add_argument("--max-urls", type=int, default=25)
     args = p.parse_args(argv)
-    if args.knowledge_id is None and args.knowledge_name is None:
-        args.knowledge_id = os.getenv("OPEN_WEBUI_KNOWLEDGE_ID", "")
     return args
 
 
@@ -77,9 +83,19 @@ def list_urls(args: argparse.Namespace, extra_urls: Iterable[str] = ()) -> list[
 
 
 def extract_markdown(url: str, html: bytes) -> tuple[str, str]:
-    body = trafilatura.extract(html, output_format="markdown", include_links=False, include_comments=False)
+    body = trafilatura.extract(html, output_format="markdown", include_formatting=True,
+                               include_links=False, include_comments=False)
     if not body or len(body.strip()) < 100:
         raise ValueError("No substantial readable text found")
+    # Markdown output can flatten HTML <pre> into ordinary text. Restore only
+    # examples retained by the extractor, without adding navigation or scripts.
+    if b"<pre" in html.lower():
+        soup = BeautifulSoup(html, "html.parser")
+        for pre in soup.find_all("pre"):
+            code = pre.get_text().strip()
+            if code and code in body:
+                fence = "`" * max(3, max((len(value) + 1 for value in re.findall(r"`+", code)), default=3))
+                body = body.replace(code, f"\n{fence}\n{code}\n{fence}\n", 1)
     metadata = trafilatura.extract_metadata(html)
     title = (metadata.title if metadata and metadata.title else url).replace("\n", " ").strip()
     return title, body.strip()
@@ -135,16 +151,10 @@ SourceProcessor = Callable[[str, str, str, str], None]
 
 
 def execute_web_sources(args: argparse.Namespace, plan: IngestPlan,
-                        fetcher: SourceFetcher, process: SourceProcessor) -> int:
+                        fetcher: SourceFetcher, process: SourceProcessor,
+                        should_skip: Callable[[str], bool] | None = None) -> int:
     urls, crawl_targets = plan.urls, plan.crawl_targets
     failed = 0
-
-    def explicit_pages(direct_urls: list[str]) -> Iterator[CrawlItem]:
-        for url in direct_urls:
-            try:
-                yield url, fetcher.get(url), None
-            except SourceRejected as exc:
-                yield url, None, exc
 
     if args.sitemap:
         try:
@@ -156,9 +166,11 @@ def execute_web_sources(args: argparse.Namespace, plan: IngestPlan,
     # URLs appearing in both lists are crawled once rather than fetched twice.
     direct_urls = [url for url in urls if url not in crawl_targets]
     crawl_seeds = [url for url in urls if url in crawl_targets]
-    sources: Iterator[CrawlItem] = explicit_pages(direct_urls)
+    sources: Iterator[CrawlItem] = prefetch_pages(
+        fetcher, direct_urls, window=args.prefetch, should_skip=should_skip)
     if crawl_seeds:
-        sources = chain(sources, crawl(fetcher, crawl_seeds, args.max_pages, args.max_depth))
+        sources = chain(sources, crawl(fetcher, crawl_seeds, args.max_pages, args.max_depth,
+                                       should_skip=should_skip))
     for url, html, error in sources:
         try:
             if error is not None:
@@ -167,28 +179,31 @@ def execute_web_sources(args: argparse.Namespace, plan: IngestPlan,
                 raise ValueError("No HTML returned")
             title, body = extract_markdown(url, html)
             process(url, title, body, format_doc(url, title, body))
-        except (ValueError, WebUIError, OSError) as exc:
+        except (ValueError, RagError, OSError) as exc:
             failed += 1
             print(f"FAILED web page: {exc}", file=sys.stderr)
     for remote_url in args.remote_pdf:
         try:
+            if should_skip is not None and should_skip(normalized_url(remote_url, set(args.allow_domain))):
+                continue
             doc = read_remote_pdf(fetcher, remote_url)
             process(doc.source, doc.title, doc.body, format_document(doc))
-        except (ValueError, WebUIError, OSError) as exc:
+        except (ValueError, RagError, OSError) as exc:
             failed += 1
             print(f"FAILED remote PDF: {exc}", file=sys.stderr)
     return failed
 
 
 def execute_sources(args: argparse.Namespace, plan: IngestPlan,
-                    fetcher: SourceFetcher | None, process: SourceProcessor) -> int:
+                    fetcher: SourceFetcher | None, process: SourceProcessor,
+                    should_skip: Callable[[str], bool] | None = None) -> int:
     """Process prepared sources in order and report partial failures."""
-    failed = execute_web_sources(args, plan, fetcher, process) if fetcher is not None else 0
+    failed = execute_web_sources(args, plan, fetcher, process, should_skip) if fetcher is not None else 0
     for path in plan.documents:
         try:
             doc = read_document(path, ocr=args.ocr)
             process(doc.source, doc.title, doc.body, format_document(doc))
-        except (ValueError, WebUIError, OSError) as exc:
+        except (ValueError, RagError, OSError) as exc:
             failed += 1
             print(f"FAILED {path.name}: {exc}", file=sys.stderr)
     return 1 if failed else 0
@@ -202,11 +217,6 @@ def run(argv: Sequence[str] | None = None) -> int:
         print(f"Invalid input: {exc}", file=sys.stderr)
         return 2
 
-    if not args.dry_run and (not os.getenv("OPEN_WEBUI_API_KEY")
-                            or not (args.knowledge_id or args.knowledge_name)):
-        print("Set OPEN_WEBUI_API_KEY and select --knowledge-id, --knowledge-name, or OPEN_WEBUI_KNOWLEDGE_ID", file=sys.stderr)
-        return 2
-
     fetcher = SafeFetcher(set(args.allow_domain)) if plan.urls or args.sitemap or args.remote_pdf else None
     if args.dry_run:
         def preview(source: str, title: str, body: str, _formatted: str) -> None:
@@ -216,23 +226,31 @@ def run(argv: Sequence[str] | None = None) -> int:
 
     with ExitStack() as resources:
         try:
-            webui = WebUI(args.webui_url, os.environ["OPEN_WEBUI_API_KEY"], args.knowledge_id)
-            resources.callback(webui.close)
-            if args.knowledge_name is not None:
-                webui.knowledge_id = webui.resolve_knowledge(args.knowledge_name)
-        except (ValueError, WebUIError) as exc:
+            index = RagIndex(args.index, args.ollama_url, args.embedding_model)
+            resources.callback(index.close)
+            collection_id = index.resolve_collection(args.knowledge_id, args.knowledge_name)
+        except (ValueError, RagError, OSError) as exc:
             print(f"Knowledge selection failed: {exc}", file=sys.stderr)
             return 2
+        rag = RagKnowledge(index, collection_id)
         state = IngestState(args.state)
         resources.callback(state.close)
 
         def publish(source: str, title: str, body: str, formatted: str) -> None:
-            result = ingest_page(state, webui, source, title, body, formatted)
+            result = ingest_page(state, rag, source, title, body, formatted, force=args.force)
             print(f"{result} {source}")
 
-        return execute_sources(args, plan, fetcher, publish)
+        def should_skip(url: str) -> bool:
+            if args.force:
+                return False
+            old = state.get(url, collection_id)
+            if old and old['status'] == 'ready' and rag.has_document(old['file_id']):
+                print(f"SKIPPED {url} (already imported; use --force to refresh)")
+                return True
+            return False
+
+        return execute_sources(args, plan, fetcher, publish, should_skip)
 
 
 if __name__ == "__main__":
     sys.exit(run())
-
