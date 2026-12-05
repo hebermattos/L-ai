@@ -36,6 +36,11 @@ class ChunkTests(unittest.TestCase):
                 self.assertEqual(sum(line.startswith("```") for line in part.splitlines()), 2)
         self.assertTrue(all(len(part) <= MAX_CHUNK_SIZE for part in chunks("x" * 12000)))
 
+    def test_longer_closing_fence_does_not_swallow_next_section(self):
+        parts = chunks("## First\n\n   ```bash\nnmap -sS localhost\n   ````\n\n## Second\n\nOther text.")
+        self.assertEqual(len(parts), 2)
+        self.assertIn("## Second", parts[1])
+
     def test_html_headings_and_preformatted_examples_are_preserved(self):
         html = b'''<html><body><article><h1>Nmap guide</h1><h2>Commands</h2>
         <p>This explains local port scanning and gives two practical examples. Read the commands carefully before using the examples.</p>

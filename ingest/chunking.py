@@ -59,7 +59,8 @@ def chunks(text: str) -> list[str]:
                 paragraph.append(line)
             else:
                 paragraph.append(line)
-                if line.strip().startswith(fence) and not line.strip()[len(fence):].strip():
+                if (marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence)
+                        and not line[marker.end():].strip()):
                     blocks.append("\n".join(paragraph))
                     paragraph.clear()
                     fence = None
@@ -93,9 +94,10 @@ def _split_large_block(block: str, maximum: int) -> list[str]:
     closer = marker.group(1)[0] * min(len(marker.group(1)), 8) if marker else ""
     if opener:
         original_closer = marker.group(1) if marker else ""
-        opener = closer + opener[len(original_closer):].strip()[:80]
+        opener = closer + (opener[marker.end():].strip()[:80] if marker else "")
         lines = lines[1:]
-        if lines and lines[-1].strip() == original_closer:
+        if (lines and lines[-1].strip().startswith(original_closer)
+                and set(lines[-1].strip()) == {original_closer[0]}):
             lines = lines[:-1]
     allowance = maximum - len(opener) - len(closer) - 2
     parts: list[str] = []

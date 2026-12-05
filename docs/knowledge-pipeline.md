@@ -72,6 +72,17 @@ model changes during reindexing. No reindex or import is run automatically by
 this code update. Recovering formatting missing from an older extraction
 requires a separate explicit refresh with `--force`.
 
+For Docker installations, rebuild the application to load the changed code,
+then run the reindex command inside the app container when desired:
+
+```bash
+docker compose up -d --build app
+docker compose exec app python -m ingest.knowledge reindex
+```
+
+The container includes the evaluation set. Run evaluation with
+`docker compose exec app python -m ingest.evaluate --knowledge-name Nmap`.
+
 In the chat, expand **Trechos recuperados** to see the exact text sent to the
 model and its source URL. Labels such as `[Source 1]` match the model's context.
 These are retrieved references, not a guarantee that the answer cited or
